@@ -4,6 +4,9 @@ All notable changes to Reel. Versions follow [semantic versioning](https://semve
 
 ## [Unreleased]
 
+### Changed
+- Reel has a new look across the window, Settings, Library, Subscriptions, download rows, What's New and the menu bar panel: a flat cream (light) or charcoal (dark) canvas with frosted glass sheets and quiet tiles on top.
+
 ## [1.4.1] - 2026-11-22
 
 ### Security

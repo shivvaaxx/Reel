@@ -39,6 +39,7 @@ struct LibraryView: View {
                             .tag(item.id)
                             .contextMenu { menu(for: item) }
                             .listRowSeparator(.hidden)
+                            .listRowBackground(Color.clear)
                             .listRowInsets(EdgeInsets(top: Look.Spacing.xs, leading: Look.Spacing.md,
                                                       bottom: Look.Spacing.xs, trailing: Look.Spacing.md))
                     }
@@ -51,7 +52,7 @@ struct LibraryView: View {
                 }
                 .onDeleteCommand { library.remove(selection) }
                 .padding(.vertical, Look.Spacing.sm)
-                .glassSheet()
+                .temperedSheet(in: RoundedRectangle(cornerRadius: Look.Radius.sheet, style: .continuous))
                 .padding(.horizontal, Look.Spacing.canvas)
                 .padding(.bottom, Look.Spacing.canvas)
             }
@@ -69,17 +70,18 @@ struct LibraryView: View {
                         HStack(spacing: Look.Spacing.xs) {
                             ForEach(sites, id: \.self) { s in
                                 Button(s) { site = s }
-                                    .buttonStyle(.quietChip(selected: site == s))
+                                    .buttonStyle(.reelGlass(selected: site == s))
+                                    .accessibilityAddTraits(site == s ? .isSelected : [])
                             }
                         }
                     }
                     Spacer()
                     Text(summary)
                         .font(.callout)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Look.Colors.adaptiveMutedInk)
                     if library.items.contains(where: { !$0.isAvailable }) {
                         Button("Remove Missing") { library.removeMissing() }
-                            .buttonStyle(.quietChip)
+                            .buttonStyle(.reelGlass)
                             .help("Remove items whose files were moved or deleted")
                     }
                 }
@@ -101,7 +103,6 @@ struct LibraryView: View {
     private func menu(for item: LibraryItem) -> some View {
         Button("Open") { item.open() }.disabled(!item.isAvailable)
         Button("Show in Finder") { item.reveal() }.disabled(!item.isAvailable)
-        Divider()
         Button("Open Original Page") {
             if let url = URL(string: item.link) { NSWorkspace.shared.open(url) }
         }
@@ -115,7 +116,6 @@ struct LibraryView: View {
                           kind: item.isGallery ? .gallery : .video)
             NotificationCenter.default.post(name: .reelFocusLink, object: nil)
         }
-        Divider()
         Button("Move to Trash", role: .destructive) {
             trash(selection.contains(item.id) ? selection : [item.id])
         }
@@ -144,11 +144,11 @@ private struct LibraryRow: View {
             Thumbnail(url: item.thumbnailURL, width: 96,
                       placeholder: item.isGallery ? "photo.on.rectangle" : "play.rectangle")
                 .opacity(item.isAvailable ? 1 : 0.45)
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: Look.Spacing.xs) {
                 Text(item.title)
                     .font(Look.Typography.label)
                     .lineLimit(1)
-                HStack(spacing: 6) {
+                HStack(spacing: Look.Spacing.xsPlus) {
                     Text(item.site)
                     Text("·")
                     Text(item.date, format: .dateTime.day().month().year())
@@ -162,11 +162,11 @@ private struct LibraryRow: View {
                     }
                 }
                 .font(.callout)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Look.Colors.adaptiveMutedInk)
                 if !item.isAvailable {
                     Label("File moved or deleted", systemImage: "exclamationmark.triangle")
                         .font(.caption)
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(Look.Colors.adaptiveWarning)
                 }
             }
             Spacer()
@@ -178,10 +178,11 @@ private struct LibraryRow: View {
                         .help("Move to Trash")
                 }
                 .labelStyle(.iconOnly)
-                .buttonStyle(.quietChip)
+                .buttonStyle(.reelGlass)
             }
         }
-        .padding(.vertical, 4)
+        .padding(Look.Spacing.sm)
+        .quietCard()
         .contentShape(.rect)
     }
 }

@@ -4,6 +4,7 @@ import SwiftUI
 /// Channels and playlists whose new uploads download automatically.
 struct SubscriptionsView: View {
     @Environment(Subscriptions.self) private var subscriptions
+    @Environment(\.colorScheme) private var scheme
     @AppStorage("subscriptionHours") private var hours = 6.0
     /// Folder for subscriptions that haven't chosen their own ("" = Reel's download folder).
     @AppStorage(Subscriptions.defaultFolderKey) private var defaultFolderPath = ""
@@ -32,20 +33,18 @@ struct SubscriptionsView: View {
                     HStack {
                         Text("Checks every \(hoursText)")
                         Spacer()
-                        Picker("Check every", selection: $hours) {
-                            Text("Hour").tag(1.0)
-                            Text("3 hours").tag(3.0)
-                            Text("6 hours").tag(6.0)
-                            Text("12 hours").tag(12.0)
-                            Text("Day").tag(24.0)
+                        ReelGlassPicker(title: "Check every", selection: $hours, choices: [
+                            (1.0, "Hour", nil), (3.0, "3 hours", nil), (6.0, "6 hours", nil),
+                            (12.0, "12 hours", nil), (24.0, "Day", nil)
+                        ]) {
+                            ReelPickerLabel(title: hours == 1 ? "Hour" : hours == 24 ? "Day" : "\(Int(hours)) hours")
                         }
-                        .labelsHidden()
                         .fixedSize()
                         Button("Check Now") { subscriptions.checkAll() }
-                            .buttonStyle(.quietChip)
+                            .buttonStyle(.reelGlass)
                     }
                     .font(Look.Typography.callout)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Look.Colors.mutedInk(dark: scheme == .dark))
                     .padding(.horizontal, Look.Spacing.lg)
                     .padding(.top, Look.Spacing.md)
                     List(selection: $selection) {
@@ -58,6 +57,7 @@ struct SubscriptionsView: View {
                                 .tag(sub.id)
                                 .contextMenu { menu(for: sub) }
                                 .listRowSeparator(.hidden)
+                                .listRowBackground(Color.clear)
                                 .listRowInsets(EdgeInsets(top: Look.Spacing.xs, leading: Look.Spacing.md,
                                                           bottom: Look.Spacing.xs, trailing: Look.Spacing.md))
                             }
@@ -68,7 +68,7 @@ struct SubscriptionsView: View {
                     .onDeleteCommand { subscriptions.remove(selection) }
                 }
                 .padding(.bottom, Look.Spacing.sm)
-                .glassSheet()
+                .temperedSheet(in: RoundedRectangle(cornerRadius: Look.Radius.sheet, style: .continuous))
                 .padding(.horizontal, Look.Spacing.canvas)
                 .padding(.bottom, Look.Spacing.canvas)
             }
@@ -84,75 +84,60 @@ struct SubscriptionsView: View {
     }
 
     private var addBar: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 10) {
-                Image(systemName: "dot.radiowaves.left.and.right")
-                    .font(.title3)
-                    .foregroundStyle(.secondary)
-                TextField("Channel or playlist link", text: $link)
-                    .textFieldStyle(.plain)
-                    .font(.title3)
-                    .onSubmit(add)
+        VStack(alignment: .leading, spacing: Look.Spacing.smPlus) {
+            ReelLinkField(placeholder: "Channel or playlist link", symbol: "dot.radiowaves.left.and.right",
+                          text: $link, onSubmit: add) {
                 if adding { ProgressView().controlSize(.small) }
             }
-            .padding(.horizontal, Look.Spacing.xl)
-            .padding(.vertical, Look.Spacing.md + Look.Spacing.hair)
-            .glassPill()
 
-            HStack(spacing: 12) {
+            HStack(spacing: Look.Spacing.md) {
                 QualityPicker(quality: $quality)
-                Picker("Also download", selection: $latest) {
-                    Text("Only new uploads").tag(0)
-                    Text("Plus the latest 1").tag(1)
-                    Text("Plus the latest 5").tag(5)
-                    Text("Plus the latest 10").tag(10)
-                    Divider()
-                    Text("Plus everything already there").tag(Subscriptions.everything)
+                ReelGlassPicker(title: "Also download", selection: $latest, choices: [
+                    (0, "Only new uploads", nil), (1, "Plus the latest 1", nil),
+                    (5, "Plus the latest 5", nil), (10, "Plus the latest 10", nil),
+                    (Subscriptions.everything, "Plus everything already there", nil)
+                ]) {
+                    ReelPickerLabel(title: latest == 0 ? "Only new uploads" :
+                                    latest == Subscriptions.everything ? "Plus everything already there" : "Plus the latest \(latest)")
                 }
-                .labelsHidden()
                 .fixedSize()
-                Menu {
-                    Section("Default folder for subscriptions") {
-                        Button {
-                            defaultFolderPath = ""
-                        } label: {
-                            if defaultFolderPath.isEmpty {
-                                Label("Reel's Download Folder", systemImage: "checkmark")
-                            } else {
-                                Text("Reel's Download Folder")
-                            }
+                ReelGlassMenu(heading: "Default folder for subscriptions", items: [
+                    .init(title: "Reel's Download Folder", isSelected: defaultFolderPath.isEmpty) { defaultFolderPath = "" },
+                    .init(title: "Choose Folder…") {
+                        if let url = Self.chooseFolder(startingAt: defaultFolder, forDefault: true) {
+                            defaultFolderPath = url.path
                         }
-                        Button("Choose Folder…") {
-                            if let url = Self.chooseFolder(startingAt: defaultFolder, forDefault: true) {
-                                defaultFolderPath = url.path
-                            }
-                        }
+                    },
+                    .init(title: "Show in Finder") { Self.reveal(defaultFolder) }
+                ]) {
+                    HStack(spacing: Look.Spacing.xs) {
+                        Label("Default: \(defaultFolder.lastPathComponent)", systemImage: "folder")
+                        Image(systemName: "chevron.down").font(.caption2).accessibilityHidden(true)
                     }
-                    Divider()
-                    Button("Show in Finder") { Self.reveal(defaultFolder) }
-                } label: {
-                    Label("Default: \(defaultFolder.lastPathComponent)", systemImage: "folder")
+                        .padding(.horizontal, Look.Spacing.sm)
+                        .frame(minHeight: Look.Sizing.control)
+                        .reelGlassPill()
                 }
                 .fixedSize()
                 .help("Where subscriptions save unless you choose a folder for one. Change a single subscription with the folder menu on its row.")
                 Spacer()
                 Button("Subscribe", systemImage: "plus", action: add)
-                    .buttonStyle(.glassProminent)
+                    .buttonStyle(.reelGlass(prominent: true))
                     .disabled(link.trimmingCharacters(in: .whitespaces).isEmpty || adding)
             }
             if let error {
                 Label(error, systemImage: "exclamationmark.triangle.fill")
                     .symbolRenderingMode(.multicolor)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Look.Colors.adaptiveMutedInk)
             } else if let notice {
                 Label(notice, systemImage: "checkmark.circle.fill")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Look.Colors.adaptiveMutedInk)
             } else {
                 Text(latest == 0
                      ? "Videos already in the channel or playlist are skipped; only ones added from now on download."
                      : "New videos download automatically from now on.")
                     .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Look.Colors.adaptiveMutedInk)
             }
         }
     }
@@ -228,7 +213,6 @@ struct SubscriptionsView: View {
             FolderChoices(sub: sub, defaultFolder: defaultFolder)
         }
         Button("Open in Browser") { if let url = URL(string: sub.link) { NSWorkspace.shared.open(url) } }
-        Divider()
         Button("Unsubscribe", role: .destructive) {
             subscriptions.remove(selection.contains(sub.id) ? selection : [sub.id])
         }
@@ -256,12 +240,12 @@ private struct FolderChoices: View {
                 subscriptions.setFolder(sub.id, url)
             }
         }
-        Divider()
         Button("Show in Finder") { SubscriptionsView.reveal(sub.folderURL ?? defaultFolder) }
     }
 }
 
 private struct SubscriptionRow: View {
+    @Environment(Subscriptions.self) private var subscriptions
     let sub: Subscription
     let checking: Bool
     let defaultFolder: URL
@@ -275,7 +259,7 @@ private struct SubscriptionRow: View {
                 Text(sub.title).font(.body.weight(.medium)).lineLimit(1)
                 Group {
                     if let error = sub.lastError {
-                        Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                        Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(Look.Colors.adaptiveWarning)
                     } else if !sub.enabled {
                         Text("Paused")
                     } else if checking {
@@ -285,18 +269,20 @@ private struct SubscriptionRow: View {
                     }
                 }
                 .font(.callout)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Look.Colors.adaptiveMutedInk)
                 .lineLimit(1)
             }
             Spacer()
-            Menu {
-                FolderChoices(sub: sub, defaultFolder: defaultFolder)
-            } label: {
-                Label((sub.folderURL ?? defaultFolder).lastPathComponent,
-                      systemImage: sub.folder == nil ? "folder" : "folder.fill")
+            ReelGlassMenu(items: folderItems) {
+                HStack(spacing: Look.Spacing.xs) {
+                    Label((sub.folderURL ?? defaultFolder).lastPathComponent,
+                          systemImage: sub.folder == nil ? "folder" : "folder.fill")
+                    Image(systemName: "chevron.down").font(.caption2).accessibilityHidden(true)
+                }
+                    .padding(.horizontal, Look.Spacing.md)
+                    .frame(minHeight: Look.Sizing.control)
+                    .reelGlassPill()
             }
-            .menuStyle(.button)
-            .buttonStyle(.borderless)
             .fixedSize()
             .help(sub.folder == nil
                   ? "Saving to the default folder. Choose a folder just for \(sub.title)."
@@ -306,11 +292,30 @@ private struct SubscriptionRow: View {
             } else if sub.enabled {
                 Button("Download Existing", systemImage: "arrow.down.circle", action: downloadExisting)
                     .labelStyle(.iconOnly)
-                    .buttonStyle(.borderless)
+                    .buttonStyle(.reelGlass)
                     .help("Download the videos already in \(sub.title)")
             }
         }
-        .padding(.vertical, Look.Spacing.xs)
+        .padding(Look.Spacing.sm)
+        .quietCard()
+    }
+
+    private var folderItems: [ReelGlassMenuItem] {
+        var items: [ReelGlassMenuItem] = [
+            .init(title: "Default (\(defaultFolder.lastPathComponent))", isSelected: sub.folder == nil) {
+                subscriptions.setFolder(sub.id, nil)
+            }
+        ]
+        if let custom = sub.folderURL {
+            items.append(.init(title: custom.lastPathComponent, isSelected: true) {})
+        }
+        items.append(.init(title: "Choose Folder…") {
+            if let url = SubscriptionsView.chooseFolder(startingAt: sub.folderURL ?? defaultFolder) {
+                subscriptions.setFolder(sub.id, url)
+            }
+        })
+        items.append(.init(title: "Show in Finder") { SubscriptionsView.reveal(sub.folderURL ?? defaultFolder) })
+        return items
     }
 
     private var detail: String {

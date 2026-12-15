@@ -5,7 +5,7 @@ import SwiftUI
 /// over every Space, including full-screen apps.
 final class MenuPanelWindow: NSPanel {
     init(content: NSView) {
-        super.init(contentRect: NSRect(x: 0, y: 0, width: 370, height: 300),
+        super.init(contentRect: NSRect(x: 0, y: 0, width: 386, height: 316),
                    styleMask: [.nonactivatingPanel, .borderless, .fullSizeContentView],
                    backing: .buffered, defer: true)
         contentView = content
@@ -72,21 +72,10 @@ final class MenuBarController: NSObject, NSWindowDelegate, NSDraggingDestination
         ))
         controller.sizingOptions = []
         let hosting = controller.view
-        // Everything in the window is clipped to one rounded shape at the layer level, so
-        // no rectangular edge can show and the shadow follows the curve.
-        let container = NSView(frame: NSRect(x: 0, y: 0, width: 370, height: 300))
+        let container = NSView(frame: NSRect(x: 0, y: 0, width: 386, height: 316))
         container.wantsLayer = true
-        container.layer?.cornerRadius = MenuPanel.cornerRadius
-        container.layer?.cornerCurve = .continuous
-        container.layer?.masksToBounds = true
-        let glass = NSGlassEffectView(frame: container.bounds)
-        glass.cornerRadius = MenuPanel.cornerRadius
-        // Glass tinted with the canvas, like the main window's sheets.
-        glass.tintColor = Look.Colors.platformCanvas(opacity: 0.5)
-        glass.autoresizingMask = [.width, .height]
         hosting.frame = container.bounds
         hosting.autoresizingMask = [.width, .height]
-        container.addSubview(glass)
         container.addSubview(hosting)
         let panel = MenuPanelWindow(content: container)
         hostingController = controller
@@ -152,8 +141,8 @@ final class MenuBarController: NSObject, NSWindowDelegate, NSDraggingDestination
         guard let panel, let hostingController, let buttonWindow = item?.button?.window,
               let screen = buttonWindow.screen ?? NSScreen.main else { return }
         // Measure at the panel's real width; an unconstrained measurement comes out too short.
-        let fitting = hostingController.sizeThatFits(in: NSSize(width: 370, height: 10_000))
-        let size = NSSize(width: 370, height: min(max(fitting.height, 120), screen.visibleFrame.height - 40).rounded())
+        let fitting = hostingController.sizeThatFits(in: NSSize(width: 386, height: 10_000))
+        let size = NSSize(width: 386, height: min(max(fitting.height, 120), screen.visibleFrame.height - 40).rounded())
         let icon = buttonWindow.frame
         let visible = screen.frame
         var x = icon.midX - size.width / 2
@@ -270,10 +259,11 @@ final class MenuBarController: NSObject, NSWindowDelegate, NSDraggingDestination
 
 /// The panel under the menu bar icon.
 struct MenuPanel: View {
-    static let cornerRadius: CGFloat = 22
+    static let cornerRadius: CGFloat = Look.Radius.sheet
 
     @Environment(DownloadQueue.self) private var queue
     @Environment(Engine.self) private var engine
+    @Environment(\.colorScheme) private var scheme
     @State private var link = ""
     @State private var clipboardHasLink = false
     @State private var usedClipboardChange = -1
@@ -302,10 +292,10 @@ struct MenuPanel: View {
                 }
                 .help("Settings")
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(.reelGlass)
 
             HStack(spacing: Look.Spacing.sm) {
-                Image(systemName: "link").foregroundStyle(.secondary)
+                Image(systemName: "link").foregroundStyle(Look.Colors.mutedInk(dark: scheme == .dark))
                 TextField("Paste a link to download", text: $link)
                     .textFieldStyle(.plain)
                     .focused($focused)
@@ -321,7 +311,8 @@ struct MenuPanel: View {
             }
             .padding(.horizontal, Look.Spacing.md)
             .padding(.vertical, Look.Spacing.sm)
-            .quietCard()
+            .background(Look.Colors.field(dark: scheme == .dark), in: Capsule())
+            .reelGlassPill()
 
             if clipboardHasLink, link.isEmpty {
                 Button {
@@ -332,29 +323,40 @@ struct MenuPanel: View {
                 } label: {
                     Label("Download Copied Link", systemImage: "doc.on.clipboard")
                 }
-                .buttonStyle(.quietChip)
+                .buttonStyle(.reelGlass)
             }
 
             if case .installing = engine.phase {
                 Label("Reel is finishing setup…", systemImage: "hourglass")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Look.Colors.adaptiveMutedInk)
+            } else if case .failed(let message) = engine.phase {
+                VStack(alignment: .leading, spacing: Look.Spacing.xs) {
+                    Label("Reel couldn't finish setup.", systemImage: "exclamationmark.triangle")
+                    Text(message).font(.caption)
+                    Button("Open Reel") {
+                        MenuBarController.shared.hidePanel()
+                        Shared.openMainWindow()
+                    }
+                    .buttonStyle(.reelGlass)
+                }
+                .foregroundStyle(Look.Colors.adaptiveMutedInk)
             }
 
             if queue.jobs.isEmpty {
-                VStack(spacing: 8) {
+                VStack(spacing: Look.Spacing.sm) {
                     Image(systemName: "arrow.down.to.line.circle")
                         .font(.largeTitle)
                         .foregroundStyle(.tertiary)
                     Text("Drop links onto the menu bar icon, or paste one above.")
                         .font(.callout)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Look.Colors.adaptiveMutedInk)
                         .multilineTextAlignment(.center)
                 }
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 22)
+                .padding(.vertical, Look.Spacing.xl)
             } else {
                 ScrollView {
-                    VStack(spacing: 2) {
+                    VStack(spacing: Look.Spacing.px2) {
                         ForEach(queue.jobs.prefix(30)) { job in
                             MiniRow(job: job)
                         }
@@ -367,9 +369,11 @@ struct MenuPanel: View {
             HStack {
                 Text(summary)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
-                Spacer()
+                    .foregroundStyle(Look.Colors.adaptiveMutedInk)
+                    .lineLimit(1)
+                Spacer(minLength: 0)
                 Button("Clear Finished") { withAnimation { queue.clearFinished() } }
+                    .fixedSize()
                     .disabled(!queue.hasClearable)
                 Button {
                     MenuBarController.shared.hidePanel()
@@ -384,11 +388,15 @@ struct MenuPanel: View {
                     NSApp.terminate(nil)
                 }
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(.reelGlass)
             .font(.callout)
         }
         .padding(Look.Spacing.lg)
         .frame(width: 370)
+        .foregroundStyle(Look.Colors.adaptiveInk)
+        .tint(Look.Colors.accent)
+        .temperedSheet(in: RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous),
+                       tint: Look.Colors.canvas(dark: scheme == .dark).opacity(scheme == .dark ? 0.12 : 0.45))
         .overlay {
             if dropTargeted {
                 RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
@@ -411,6 +419,7 @@ struct MenuPanel: View {
             await refreshClipboard()
             focused = true
         }
+        .padding(Look.Spacing.sm)
     }
 
     private var summary: String {
@@ -447,7 +456,7 @@ struct MiniRow: View {
     var body: some View {
         HStack(spacing: Look.Spacing.sm) {
             Thumbnail(url: job.thumbnail, width: 60, placeholder: job.kind == .gallery ? "photo" : "play.rectangle")
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: Look.Spacing.hair) {
                 Text(job.title)
                     .font(.callout.weight(.medium))
                     .lineLimit(1)
@@ -460,13 +469,13 @@ struct MiniRow: View {
                 }
                 Text(job.statusLine)
                     .font(.caption.monospacedDigit())
-                    .foregroundStyle(job.isFailed ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
+                    .foregroundStyle(job.isFailed ? AnyShapeStyle(Look.Colors.adaptiveAccentText) : AnyShapeStyle(Look.Colors.adaptiveMutedInk))
                     .lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             JobControls(job: job, size: .title3)
         }
-        .padding(.vertical, 5)
+        .padding(.vertical, Look.Spacing.px5)
         .padding(.horizontal, Look.Spacing.sm)
         .background(hovering ? Look.Colors.chipFill : .clear,
                     in: RoundedRectangle(cornerRadius: Look.Radius.chip, style: .continuous))

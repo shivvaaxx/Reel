@@ -20,7 +20,7 @@ struct DownloadRow: View {
                     }
                 }
 
-            VStack(alignment: .leading, spacing: 5) {
+            VStack(alignment: .leading, spacing: Look.Spacing.px5) {
                 Text(job.title)
                     .font(Look.Typography.label)
                     .lineLimit(1)
@@ -33,10 +33,10 @@ struct DownloadRow: View {
                     }
                 }
 
-                HStack(spacing: 6) {
+                HStack(spacing: Look.Spacing.xsPlus) {
                     Text(job.statusLine)
                         .font(.callout.monospacedDigit())
-                        .foregroundStyle(job.isFailed ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
+                        .foregroundStyle(job.isFailed ? AnyShapeStyle(Look.Colors.adaptiveAccentText) : AnyShapeStyle(Look.Colors.adaptiveMutedInk))
                         .lineLimit(2)
                         .contentTransition(.numericText())
                     if let countries = job.availableIn, countries.count > 4 {
@@ -51,7 +51,8 @@ struct DownloadRow: View {
 
             JobControls(job: job, size: .title2)
         }
-        .padding(.vertical, Look.Spacing.xs)
+        .padding(Look.Spacing.sm)
+        .quietCard()
         .contentShape(.rect)
         .onTapGesture(count: 2) { job.open() }
         .contextMenu { JobMenu(job: job, showingLog: $showingLog) }
@@ -66,29 +67,29 @@ struct JobControls: View {
     var size: Font = .title2
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: Look.Spacing.xsPlus) {
             switch job.status {
             case .resolving:
-                button("xmark.circle.fill", help: "Cancel") { queue.cancel(job) }
+                button("xmark", help: "Cancel") { queue.cancel(job) }
             case .queued, .starting, .downloading:
                 if job.kind == .video {
-                    button("pause.circle.fill", help: "Pause") { queue.pause(job) }
+                    button("pause", help: "Pause") { queue.pause(job) }
                         .disabled(!job.canPause)
                 }
-                button("xmark.circle.fill", help: "Cancel") { queue.cancel(job) }
+                button("xmark", help: "Cancel") { queue.cancel(job) }
             case .processing:
-                button("xmark.circle.fill", help: "Cancel") { queue.cancel(job) }
+                button("xmark", help: "Cancel") { queue.cancel(job) }
             case .paused:
-                button("arrow.down.circle.fill", help: "Resume") { queue.resume(job) }
-                button("xmark.circle.fill", help: "Cancel") { queue.cancel(job) }
+                button("arrow.down", help: "Resume") { queue.resume(job) }
+                button("xmark", help: "Cancel") { queue.cancel(job) }
             case .finished:
-                button("magnifyingglass.circle.fill", help: "Show in Finder") { job.reveal() }
+                button("magnifyingglass", help: "Show in Finder") { job.reveal() }
             case .alreadyDownloaded:
-                button("arrow.down.circle.fill", help: "Download Again") { queue.retry(job) }
-                button("magnifyingglass.circle.fill", help: "Show in Finder") { job.reveal() }
+                button("arrow.down", help: "Download Again") { queue.retry(job) }
+                button("magnifyingglass", help: "Show in Finder") { job.reveal() }
             case .failed, .cancelled:
-                button("arrow.clockwise.circle.fill", help: "Try Again") { queue.retry(job) }
-                button("minus.circle.fill", help: "Remove") { withAnimation { queue.remove(job) } }
+                button("arrow.clockwise", help: "Try Again") { queue.retry(job) }
+                button("minus", help: "Remove") { withAnimation { queue.remove(job) } }
             }
         }
     }
@@ -99,8 +100,7 @@ struct JobControls: View {
                 .font(size)
                 .symbolRenderingMode(.hierarchical)
         }
-        .buttonStyle(.plain)
-        .foregroundStyle(.secondary)
+        .buttonStyle(.reelGlass)
         .help(help)
     }
 }
@@ -114,7 +114,6 @@ struct JobMenu: View {
         if job.status == .finished || job.status == .alreadyDownloaded {
             Button("Open") { job.open() }
             Button("Show in Finder") { job.reveal() }
-            Divider()
         }
         Button("Copy Link") {
             NSPasteboard.general.clearContents()
@@ -125,7 +124,6 @@ struct JobMenu: View {
         if job.isFinishedOrStopped {
             Button("Download Again") { queue.retry(job) }
         }
-        Divider()
         Button("Remove from List", role: .destructive) { withAnimation { queue.remove(job) } }
     }
 }
@@ -136,21 +134,30 @@ struct CountryList: View {
     @State private var search = ""
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: Look.Spacing.sm) {
             Label("Available in \(countries.count) countries", systemImage: "globe")
                 .font(.headline)
             TextField("Search", text: $search)
-                .textFieldStyle(.roundedBorder)
-            List(countries.filter { search.isEmpty || $0.localizedCaseInsensitiveContains(search) }, id: \.self) {
-                Text($0)
+                .reelGlassField()
+            let matches = countries.filter { search.isEmpty || $0.localizedCaseInsensitiveContains(search) }
+            if matches.isEmpty && !search.isEmpty {
+                VStack(spacing: Look.Spacing.sm) {
+                    Text("No matching countries")
+                    Button("Clear Search") { search = "" }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                List(matches, id: \.self) { Text($0) }
+                    .listStyle(.plain)
             }
-            .listStyle(.plain)
             Text("Use a VPN located in one of these countries, or set a proxy in Settings › Downloads, then try again.")
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Look.Colors.adaptiveMutedInk)
         }
-        .padding(12)
+        .padding(Look.Spacing.md)
         .frame(width: 300, height: 380)
+        .foregroundStyle(Look.Colors.adaptiveInk)
+        .temperedSheet(in: RoundedRectangle(cornerRadius: Look.Radius.sheet, style: .continuous))
     }
 }
 
@@ -163,8 +170,10 @@ struct LogView: View {
                 .font(.caption.monospaced())
                 .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(12)
+                .padding(Look.Spacing.md)
         }
         .frame(width: 520, height: 300)
+        .foregroundStyle(Look.Colors.adaptiveInk)
+        .temperedSheet(in: RoundedRectangle(cornerRadius: Look.Radius.sheet, style: .continuous))
     }
 }

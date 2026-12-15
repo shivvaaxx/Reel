@@ -11,17 +11,6 @@ enum WhatsNew {
         let items: [AttributedString]
         var id: String { title }
 
-        var symbol: String {
-            switch title.lowercased() {
-            case "added": "sparkles"
-            case "changed": "arrow.triangle.2.circlepath"
-            case "fixed": "wrench.and.screwdriver"
-            case "removed": "minus.circle"
-            case "security": "lock.shield"
-            default: "star"
-            }
-        }
-
         var heading: String {
             switch title.lowercased() {
             case "added": "New"
@@ -143,29 +132,29 @@ struct WhatsNewView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            VStack(spacing: 10) {
+            VStack(spacing: Look.Spacing.smPlus) {
                 Image(nsImage: NSApp.applicationIconImage)
                     .resizable()
                     .frame(width: 84, height: 84)
                     .accessibilityHidden(true)
                 Text("What's New in Reel")
-                    .font(.title.bold())
+                    .font(Look.Typography.display)
                 Text("Version \(version)")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Look.Colors.adaptiveMutedInk)
             }
-            .padding(.top, 36)
-            .padding(.bottom, 20)
+            .padding(.top, Look.Spacing.regularSide)
+            .padding(.bottom, Look.Spacing.xl)
 
             ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
+                VStack(alignment: .leading, spacing: Look.Spacing.xl) {
                     ForEach(sections) { section in
-                        VStack(alignment: .leading, spacing: 10) {
-                            Label(section.heading, systemImage: section.symbol)
+                        VStack(alignment: .leading, spacing: Look.Spacing.smPlus) {
+                            Text(section.heading)
                                 .font(.headline)
-                                .foregroundStyle(.tint)
+                                .foregroundStyle(Look.Colors.adaptiveAccentText)
                             ForEach(Array(section.items.enumerated()), id: \.offset) { _, item in
-                                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                                HStack(alignment: .firstTextBaseline, spacing: Look.Spacing.smPlus) {
                                     Circle()
                                         .fill(.tertiary)
                                         .frame(width: 5, height: 5)
@@ -179,7 +168,7 @@ struct WhatsNewView: View {
                     }
                 }
                 .padding(.horizontal, 32)
-                .padding(.bottom, 12)
+                .padding(.bottom, Look.Spacing.md)
             }
             .scrollIndicators(.automatic)
 
@@ -188,13 +177,17 @@ struct WhatsNewView: View {
                     .font(.callout)
                 Spacer()
                 Button("Continue", action: dismiss)
-                    .buttonStyle(.glassProminent)
+                    .buttonStyle(.reelGlass(prominent: true))
                     .controlSize(.large)
                     .keyboardShortcut(.defaultAction)
             }
             .padding(.horizontal, Look.Spacing.xl + Look.Spacing.xs)
             .padding(.vertical, Look.Spacing.lg)
         }
+        .foregroundStyle(Look.Colors.adaptiveInk)
+        .tint(Look.Colors.accent)
+        .temperedSheet(in: RoundedRectangle(cornerRadius: Look.Radius.sheet, style: .continuous))
+        .padding(Look.Spacing.canvas)
         .frame(width: 500, height: 600)
         .deskBackground()
     }
