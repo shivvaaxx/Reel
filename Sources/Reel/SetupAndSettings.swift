@@ -4,42 +4,38 @@ import SwiftUI
 /// First-run screen while Reel fetches its private tools.
 struct EngineSetupView: View {
     @Environment(Engine.self) private var engine
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        VStack(spacing: 22) {
-            Image(systemName: "arrow.down.circle.fill")
-                .font(.system(size: 54))
-                .symbolRenderingMode(.hierarchical)
-                .foregroundStyle(.tint)
-
-            VStack(spacing: 6) {
+        VStack(spacing: Look.Spacing.xl) {
+            VStack(spacing: Look.Spacing.xsPlus) {
                 Text(isFailed ? "Reel Couldn't Finish Setting Up" : "Getting Reel Ready")
                     .font(.title2.weight(.semibold))
                 Text(isFailed ? failureMessage
                               : "Reel is downloading the tools it uses to fetch videos. This only happens once.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Look.Colors.adaptiveMutedInk)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: 360)
             }
 
             VStack(spacing: Look.Spacing.xs) {
                 ForEach(engine.installQueue) { component in
-                    HStack(spacing: 12) {
+                    HStack(spacing: Look.Spacing.md) {
                         statusIcon(for: component)
                             .frame(width: 20)
-                        VStack(alignment: .leading, spacing: 1) {
+                        VStack(alignment: .leading, spacing: Look.Spacing.px1) {
                             Text(component.displayName).font(.body.weight(.medium))
-                            Text(component.role).font(.caption).foregroundStyle(.secondary)
+                            Text(component.role).font(.caption).foregroundStyle(Look.Colors.adaptiveMutedInk)
                         }
                         Spacer()
                         if engine.currentComponent == component, component.reportsProgress {
                             Text(engine.componentProgress, format: .percent.precision(.fractionLength(0)))
                                 .font(.callout.monospacedDigit())
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Look.Colors.adaptiveMutedInk)
                         }
                     }
-                    .padding(.vertical, 9)
-                    .padding(.horizontal, 14)
+                    .padding(.vertical, Look.Spacing.sm)
+                    .padding(.horizontal, Look.Spacing.md)
                 }
             }
             .frame(width: 380)
@@ -50,12 +46,12 @@ struct EngineSetupView: View {
                 Button("Try Again") {
                     Task { await engine.prepare() }
                 }
-                .buttonStyle(.glassProminent)
+                .buttonStyle(.reelGlass(prominent: true))
                 .controlSize(.large)
             }
         }
         .padding(Look.Spacing.canvas + Look.Spacing.lg)
-        .glassSheet()
+        .temperedSheet(in: RoundedRectangle(cornerRadius: Look.Radius.sheet, style: .continuous))
     }
 
     private var isFailed: Bool { engine.phase.isFailure }
@@ -77,7 +73,7 @@ struct EngineSetupView: View {
                 ProgressView().controlSize(.small)
             }
         } else if isFailed {
-            Image(systemName: "exclamationmark.circle").foregroundStyle(.secondary)
+            Image(systemName: "exclamationmark.circle").foregroundStyle(Look.Colors.adaptiveMutedInk)
         } else {
             Image(systemName: "circle").foregroundStyle(.tertiary)
         }
@@ -85,18 +81,97 @@ struct EngineSetupView: View {
 }
 
 struct SettingsView: View {
+    private enum Page { case general, downloads, accounts, engine, support }
+    @State private var page: Page = .general
+
     var body: some View {
-        TabView {
-            Tab("General", systemImage: "gearshape") { GeneralSettings() }
-            Tab("Downloads", systemImage: "arrow.down.circle") { DownloadSettings() }
-            Tab("Accounts", systemImage: "person.crop.circle") { AccountSettings() }
-            Tab("Engine", systemImage: "shippingbox") { EngineSettings() }
-            Tab("Support", systemImage: "heart") { SupportSettings() }
+        VStack(spacing: Look.Spacing.md) {
+            ReelNavPill([
+                .init(item: .general, title: "General"),
+                .init(item: .downloads, title: "Downloads"),
+                .init(item: .accounts, title: "Accounts"),
+                .init(item: .engine, title: "Engine"),
+                .init(item: .support, title: "Support")
+            ], selection: $page, label: "Settings")
+            .fixedSize()
+
+            ScrollView {
+                Group {
+                    switch page {
+                    case .general: GeneralSettings()
+                    case .downloads: DownloadSettings()
+                    case .accounts: AccountSettings()
+                    case .engine: EngineSettings()
+                    case .support: SupportSettings()
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(Look.Spacing.lg)
+            }
+            .id(page)
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .glassSheet()
         }
-        .frame(width: 500)
-        .scenePadding()
+        .padding(.horizontal, Look.Spacing.regularSide)
+        .padding(.vertical, Look.Spacing.lg)
+        .frame(width: 500, height: 600)
+        .reelPickerHost()
+        .buttonStyle(.reelGlass)
+        .toggleStyle(ReelSwitchToggleStyle())
+        .labeledContentStyle(ReelRowStyle())
+        .foregroundStyle(Look.Colors.adaptiveInk)
+        .tint(Look.Colors.adaptiveAccentText)
         .deskBackground()
         .clearToolbar()
+    }
+}
+
+private struct SettingsGroup<Content: View, Header: View, Footer: View>: View {
+    private let content: Content
+    private let header: Header
+    private let footer: Footer
+
+    init(@ViewBuilder content: () -> Content, @ViewBuilder header: () -> Header,
+         @ViewBuilder footer: () -> Footer) {
+        self.content = content()
+        self.header = header()
+        self.footer = footer()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Look.Spacing.xs) {
+            header
+                .font(Look.Typography.caption.weight(.medium))
+                .foregroundStyle(Look.Colors.adaptiveMutedInk)
+                .accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: Look.Spacing.md) { content }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(Look.Spacing.md)
+                .quietCard()
+            footer
+                .font(Look.Typography.caption)
+                .foregroundStyle(Look.Colors.adaptiveMutedInk)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+private extension SettingsGroup where Header == EmptyView, Footer == EmptyView {
+    init(@ViewBuilder content: () -> Content) {
+        self.init(content: content, header: { EmptyView() }, footer: { EmptyView() })
+    }
+}
+
+private extension SettingsGroup where Header == Text, Footer == EmptyView {
+    init(_ title: String, @ViewBuilder content: () -> Content) {
+        self.init(content: content, header: { Text(title) }, footer: { EmptyView() })
+    }
+}
+
+private extension SettingsGroup where Header == EmptyView {
+    init(@ViewBuilder content: () -> Content, @ViewBuilder footer: () -> Footer) {
+        self.init(content: content, header: { EmptyView() }, footer: footer)
     }
 }
 
@@ -112,16 +187,18 @@ private struct GeneralSettings: View {
     @State private var copiedBookmarklet = false
 
     var body: some View {
-        Form {
-            Section {
+        VStack(alignment: .leading, spacing: Look.Spacing.lg) {
+            SettingsGroup {
                 Toggle(isOn: $showInMenuBar) {
                     Text("Show Reel in the menu bar")
                     Text("Drop links onto the icon to download them, and click it to check progress without leaving the app you're in.")
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 .disabled(!showInDock)
                 Toggle(isOn: $showInDock) {
                     Text("Show Reel in the Dock")
                     Text("Turn off to keep Reel only in the menu bar.")
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             .onChange(of: showInDock) { _, dock in
@@ -130,35 +207,46 @@ private struct GeneralSettings: View {
             }
             .onChange(of: showInMenuBar) { _, _ in Shared.applyPresence() }
 
-            LabeledContent("Save downloads to") {
-                HStack {
-                    Label {
-                        Text(Prefs.downloadFolder.lastPathComponent)
-                    } icon: {
-                        Image(nsImage: NSWorkspace.shared.icon(forFile: Prefs.downloadFolder.path))
-                            .resizable()
-                            .frame(width: 16, height: 16)
+            SettingsGroup {
+                LabeledContent("Save downloads to") {
+                    HStack(spacing: Look.Spacing.sm) {
+                        Label {
+                            Text(Prefs.downloadFolder.lastPathComponent)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                        } icon: {
+                            Image(nsImage: NSWorkspace.shared.icon(forFile: Prefs.downloadFolder.path))
+                                .resizable()
+                                .frame(width: Look.Spacing.lg, height: Look.Spacing.lg)
+                        }
+                        Button("Choose…", action: chooseFolder)
+                            .layoutPriority(1)
                     }
-                    Button("Choose…", action: chooseFolder)
+                }
+                LabeledContent("Download at once") {
+                    ReelGlassPicker(title: "Download at once", selection: $maxConcurrent,
+                                    choices: (1...5).map { ($0, "\($0)", nil) }) {
+                        ReelPickerLabel(title: "\(maxConcurrent)")
+                    }
+                }
+                Toggle("Notify me when a download finishes", isOn: $notify)
+                Toggle(isOn: $suggestClipboard) {
+                    Text("Offer to use copied links")
+                    Text("Reel only checks whether a link was copied; it reads the clipboard when you click the button.")
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Toggle(isOn: $resumeOnLaunch) {
+                    Text("Continue unfinished downloads when Reel opens")
+                    Text("Downloads interrupted by quitting pick up where they left off.")
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            Picker("Download at once", selection: $maxConcurrent) {
-                ForEach(1...5, id: \.self) { Text("\($0)").tag($0) }
-            }
-            Toggle("Notify me when a download finishes", isOn: $notify)
-            Toggle(isOn: $suggestClipboard) {
-                Text("Offer to use copied links")
-                Text("Reel only checks whether a link was copied; it reads the clipboard when you click the button.")
-            }
-            Toggle(isOn: $resumeOnLaunch) {
-                Text("Continue unfinished downloads when Reel opens")
-                Text("Downloads interrupted by quitting pick up where they left off.")
-            }
 
-            Section {
+            SettingsGroup {
                 Toggle(isOn: $handoffStartsImmediately) {
                     Text("Start links sent from other apps right away")
                     Text("Applies to the Services menu, the Share menu, the Safari button and the bookmarklet. Off: they open in Reel for a preview first.")
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 LabeledContent {
                     Button(copiedBookmarklet ? "Copied" : "Copy Bookmarklet") {
@@ -174,11 +262,9 @@ private struct GeneralSettings: View {
                 Text("From Other Apps")
             } footer: {
                 Text("Select a link in any app and choose Services › Download with Reel.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Look.Colors.adaptiveMutedInk)
             }
         }
-        .formStyle(.grouped)
-        .scrollContentBackground(.hidden)
     }
 
     private func chooseFolder() {
@@ -214,47 +300,61 @@ private struct DownloadSettings: View {
     @AppStorage("addToMusic") private var addToMusic = false
 
     var body: some View {
-        Form {
-            Section {
-                Picker("Default quality", selection: $defaultQuality) {
-                    ForEach(Quality.allCases) { Text($0.label).tag($0.rawValue) }
+        VStack(alignment: .leading, spacing: Look.Spacing.lg) {
+            SettingsGroup {
+                LabeledContent("Default quality") {
+                    ReelGlassPicker(title: "Default quality", selection: $defaultQuality,
+                                    choices: Quality.allCases.map { ($0.rawValue, $0.label, nil) }) {
+                        ReelPickerLabel(title: Quality(rawValue: defaultQuality)?.label ?? defaultQuality)
+                    }
                 }
-                Picker(selection: $connections) {
-                    Text("Off").tag(1)
-                    Text("4 connections").tag(4)
-                    Text("8 connections").tag(8)
-                    Text("16 connections").tag(16)
+                LabeledContent {
+                    ReelGlassPicker(title: "Accelerate downloads", selection: $connections,
+                                    choices: [(1, "Off", nil), (4, "4 connections", nil),
+                                              (8, "8 connections", nil), (16, "16 connections", nil)]) {
+                        ReelPickerLabel(title: connections == 1 ? "Off" : "\(connections) connections")
+                    }
                 } label: {
                     Text("Accelerate downloads")
                     Text("Splits each video into segments and downloads them at the same time, like a download manager. Often several times faster, especially on YouTube.")
                 }
-                Picker("Audio format", selection: $audioFormat) {
-                    ForEach(AudioFormat.allCases) { Text($0.label).tag($0.rawValue) }
+                LabeledContent("Audio format") {
+                    ReelGlassPicker(title: "Audio format", selection: $audioFormat,
+                                    choices: AudioFormat.allCases.map { ($0.rawValue, $0.label, nil) }) {
+                        ReelPickerLabel(title: AudioFormat(rawValue: audioFormat)?.label ?? audioFormat)
+                    }
                 }
             }
-            Section {
+            SettingsGroup {
                 Toggle(isOn: $compatible) {
                     Text("Prefer QuickTime-compatible video")
                     Text("Files play in QuickTime, Photos and on iPhone and iPad.")
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 if compatible {
                     Toggle(isOn: $hevc4K) {
                         Text("Keep 4K by converting to HEVC")
                         Text("YouTube's 4K is only offered in formats QuickTime can't play. Reel downloads it and converts it with your Mac's video encoder. Off: limit to 1080p H.264.")
+                        .fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 Toggle(isOn: $embedDetails) {
                     Text("Add artwork, chapters and details")
                     Text("Embeds the thumbnail, title, channel and chapters into the file.")
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 Toggle("Include subtitles", isOn: $subtitles)
                 if subtitles {
                     TextField("Subtitle language", text: $subtitleLanguage, prompt: Text("en"))
+                        .reelGlassField()
                 }
             }
-            Section {
-                Picker(selection: $photosMode) {
-                    ForEach(Integrations.PhotosMode.allCases) { Text($0.label).tag($0.rawValue) }
+            SettingsGroup {
+                LabeledContent {
+                    ReelGlassPicker(title: "Add to Photos", selection: $photosMode,
+                                    choices: Integrations.PhotosMode.allCases.map { ($0.rawValue, $0.label, nil) }) {
+                        ReelPickerLabel(title: Integrations.PhotosMode(rawValue: photosMode)?.label ?? photosMode)
+                    }
                 } label: {
                     Text("Add to Photos")
                     Text("Copies downloaded photos (and optionally playable videos) into your Photos library.")
@@ -262,19 +362,21 @@ private struct DownloadSettings: View {
                 Toggle(isOn: $addToMusic) {
                     Text("Add audio downloads to Music")
                     Text("Audio-only downloads appear in your Music library with their artwork.")
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             } header: {
                 Text("After Downloading")
             } footer: {
                 Text("Files are always kept in your downloads folder too.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Look.Colors.adaptiveMutedInk)
             }
-            Section("Speed") {
+            SettingsGroup("Speed") {
                 Toggle("Limit download speed", isOn: $limitRate)
                 if limitRate {
                     LabeledContent("Maximum") {
-                        HStack {
+                        HStack(spacing: Look.Spacing.sm) {
                             TextField("", value: $rateLimitMB, format: .number.precision(.fractionLength(0...1)))
+                                .reelGlassField()
                                 .frame(width: 60)
                                 .multilineTextAlignment(.trailing)
                             Text("MB/s")
@@ -282,37 +384,46 @@ private struct DownloadSettings: View {
                         }
                     }
                     Text("Limited downloads use a single connection, so the accelerator is off while this is on.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(Look.Typography.caption)
+                        .foregroundStyle(Look.Colors.adaptiveMutedInk)
                 }
             }
-            Section("Schedule") {
+            SettingsGroup("Schedule") {
                 Toggle(isOn: $scheduleEnabled) {
                     Text("Only download during set hours")
                     Text("New and paused downloads wait until the window opens, and pause when it closes.")
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 if scheduleEnabled {
-                    DatePicker("From", selection: minutes($scheduleStart), displayedComponents: .hourAndMinute)
-                    DatePicker("Until", selection: minutes($scheduleEnd), displayedComponents: .hourAndMinute)
+                    LabeledContent("From") {
+                        DatePicker("From", selection: minutes($scheduleStart), displayedComponents: .hourAndMinute)
+                            .datePickerStyle(.field)
+                            .labelsHidden()
+                    }
+                    LabeledContent("Until") {
+                        DatePicker("Until", selection: minutes($scheduleEnd), displayedComponents: .hourAndMinute)
+                            .datePickerStyle(.field)
+                            .labelsHidden()
+                    }
                 }
                 Toggle(isOn: $pauseOnCostlyNetwork) {
                     Text("Wait on Personal Hotspot or Low Data Mode")
                     Text("Saves your mobile data. Downloads continue when you're back on regular Wi-Fi.")
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             .onChange(of: scheduleEnabled) { Shared.queue.applyHold() }
             .onChange(of: scheduleStart) { Shared.queue.applyHold() }
             .onChange(of: scheduleEnd) { Shared.queue.applyHold() }
             .onChange(of: pauseOnCostlyNetwork) { Shared.queue.applyHold() }
-            Section {
+            SettingsGroup {
                 TextField("Proxy", text: $proxy, prompt: Text("None"))
+                    .reelGlassField()
             } footer: {
                 Text("For videos blocked in your country. Enter a proxy address such as socks5://127.0.0.1:1080 or http://host:port. Leave empty to connect directly.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Look.Colors.adaptiveMutedInk)
             }
         }
-        .formStyle(.grouped)
-        .scrollContentBackground(.hidden)
     }
 }
 
@@ -335,18 +446,21 @@ private struct AccountSettings: View {
     ]
 
     var body: some View {
-        Form {
-            Section {
-                Picker("Use sign-in from", selection: $cookieBrowser) {
-                    ForEach(browsers, id: \.id) { Text($0.name).tag($0.id) }
+        VStack(alignment: .leading, spacing: Look.Spacing.lg) {
+            SettingsGroup {
+                LabeledContent("Use sign-in from") {
+                    ReelGlassPicker(title: "Use sign-in from", selection: $cookieBrowser,
+                                    choices: browsers.map { ($0.id, $0.name, nil) }) {
+                        ReelPickerLabel(title: browsers.first { $0.id == cookieBrowser }?.name ?? cookieBrowser)
+                    }
                 }
             } footer: {
                 Text("Some posts and videos are only shown to signed-in people (Instagram, TikTok, age-restricted or members-only YouTube). Reel can borrow your browser's sign-in for the sites you tick below. It's read on your Mac by the download tools and never sent anywhere else.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Look.Colors.adaptiveMutedInk)
             }
 
             if cookieBrowser != "none" {
-                Section("Use it for") {
+                SettingsGroup("Use it for") {
                     ForEach(Prefs.signInSiteKeys, id: \.key) { site in
                         Toggle(site.name, isOn: Binding(
                             get: { signInSites.contains(site.key) },
@@ -362,7 +476,7 @@ private struct AccountSettings: View {
             }
 
             if cookieBrowser == "safari" {
-                Section {
+                SettingsGroup {
                     LabeledContent {
                         Button("Open Settings…") {
                             NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_AllFiles")!)
@@ -373,35 +487,30 @@ private struct AccountSettings: View {
                     }
                 }
             } else if cookieBrowser != "none" {
-                Section {
+                SettingsGroup {
                     Text("The first time, macOS may ask whether Reel can use your browser's saved data. Choose Always Allow.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Look.Colors.adaptiveMutedInk)
                 }
             }
         }
-        .formStyle(.grouped)
-        .scrollContentBackground(.hidden)
     }
 }
 
 private struct SupportSettings: View {
     var body: some View {
-        Form {
-            Section {
-                VStack(spacing: 10) {
-                    Image(systemName: "heart.fill")
-                        .font(.system(size: 34))
-                        .foregroundStyle(.pink)
+        VStack(alignment: .leading, spacing: Look.Spacing.lg) {
+            SettingsGroup {
+                VStack(spacing: Look.Spacing.smPlus) {
                     Text("Reel is free and open source")
-                        .font(.headline)
+                        .font(Look.Typography.headline)
                     Text("If it saves you time, you can support its development. Every coffee helps keep Reel updated as sites change.")
                         .multilineTextAlignment(.center)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Look.Colors.adaptiveMutedInk)
                 }
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 8)
+                .padding(.vertical, Look.Spacing.sm)
             }
-            Section {
+            SettingsGroup {
                 LabeledContent {
                     Button("Buy Me a Coffee…") { NSWorkspace.shared.open(Support.kofi) }
                 } label: {
@@ -422,8 +531,6 @@ private struct SupportSettings: View {
                 }
             }
         }
-        .formStyle(.grouped)
-        .scrollContentBackground(.hidden)
     }
 }
 
@@ -432,57 +539,61 @@ private struct EngineSettings: View {
     @AppStorage("autoUpdate") private var autoUpdate = true
 
     var body: some View {
-        Form {
-            Section {
+        VStack(alignment: .leading, spacing: Look.Spacing.lg) {
+            SettingsGroup {
                 ForEach(Component.allCases) { component in
                     LabeledContent {
                         Text(engine.versions[component] ?? "—")
-                            .monospacedDigit()
+                            .font(Look.Typography.monoCaption)
+                            .foregroundStyle(Look.Colors.adaptiveMutedInk)
                             .textSelection(.enabled)
                     } label: {
                         Text(component.displayName)
                         Text(component.role)
                     }
                 }
-            } footer: {
-                HStack {
-                    Spacer()
-                    Button("Show in Finder") {
-                        NSWorkspace.shared.activateFileViewerSelecting([engine.binDir])
-                    }
-                    .buttonStyle(.link)
+                Button("Show in Finder") {
+                    NSWorkspace.shared.activateFileViewerSelecting([engine.binDir])
                 }
+                .frame(maxWidth: .infinity, alignment: .trailing)
             }
 
-            Section("Reel") {
+            SettingsGroup("Reel") {
                 UpdateSettings()
             }
 
-            Section("Download Tools") {
+            SettingsGroup("Download Tools") {
                 Toggle(isOn: $autoUpdate) {
                     Text("Keep tools up to date automatically")
                     Text("Checks yt-dlp and gallery-dl daily and the other tools monthly. Sites change often, so this keeps downloads working.")
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                HStack {
+                HStack(spacing: Look.Spacing.sm) {
                     if engine.isUpdating {
                         ProgressView().controlSize(.small)
-                        Text("Checking…").foregroundStyle(.secondary)
+                        Text("Checking…")
+                            .font(Look.Typography.caption)
+                            .foregroundStyle(Look.Colors.adaptiveMutedInk)
                     } else if let message = engine.updateMessage {
-                        Text(message).foregroundStyle(.secondary)
+                        Text(message)
+                            .font(Look.Typography.caption)
+                            .foregroundStyle(Look.Colors.adaptiveMutedInk)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
-                    Spacer()
-                    Button("Reinstall All") {
-                        Task { await engine.reinstallAll() }
+                    Spacer(minLength: 0)
+                    HStack(spacing: Look.Spacing.sm) {
+                        Button("Reinstall All") {
+                            Task { await engine.reinstallAll() }
+                        }
+                        Button("Update Now") {
+                            Task { await engine.updateTools() }
+                        }
+                        .disabled(engine.isUpdating)
                     }
-                    Button("Update Now") {
-                        Task { await engine.updateTools() }
-                    }
-                    .disabled(engine.isUpdating)
+                    .layoutPriority(1)
                 }
             }
         }
-        .formStyle(.grouped)
-        .scrollContentBackground(.hidden)
         .task { await engine.refreshVersions() }
     }
 }

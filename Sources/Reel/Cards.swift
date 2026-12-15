@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct Thumbnail: View {
+    @Environment(\.colorScheme) private var scheme
     let url: URL?
     var width: CGFloat
     var placeholder = "play.rectangle"
@@ -11,7 +12,7 @@ struct Thumbnail: View {
                 image.resizable().aspectRatio(contentMode: .fill)
             } else {
                 Rectangle()
-                    .fill(Look.Colors.cardFill)
+                    .fill(Look.Colors.elevated(dark: scheme == .dark))
                     .overlay {
                         Image(systemName: placeholder)
                             .font(.system(size: width / 5))
@@ -32,15 +33,10 @@ struct QualityPicker: View {
     @Binding var quality: Quality
 
     var body: some View {
-        Picker("Quality", selection: $quality) {
-            ForEach(Quality.allCases.filter { $0 != .audio }) { q in
-                Text(q.label).tag(q)
-            }
-            Divider()
-            Label("Audio Only", systemImage: "music.note").tag(Quality.audio)
+        ReelGlassPicker(title: "Quality", selection: $quality,
+                        choices: Quality.allCases.map { (value: $0, title: $0.label, symbol: $0 == .audio ? "music.note" : nil) }) {
+            ReelPickerLabel(title: quality.label)
         }
-        .pickerStyle(.menu)
-        .labelsHidden()
         .fixedSize()
     }
 }
@@ -85,7 +81,7 @@ struct VideoCard: View {
             }
         }
         .padding(Look.Spacing.xl)
-        .glassSheet()
+        .temperedSheet(in: RoundedRectangle(cornerRadius: Look.Radius.sheet, style: .continuous))
         .animation(.smooth(duration: 0.25), value: trimming)
     }
 
@@ -98,40 +94,37 @@ struct VideoCard: View {
         return start == nil && end == nil ? nil : Clip(start: start, end: end)
     }
 
-    private var clipIsValid: Bool {
-        guard trimming else { return true }
-        if !startText.isEmpty, TimeText.seconds(startText) == nil { return false }
-        if !endText.isEmpty, TimeText.seconds(endText) == nil { return false }
-        if let c = clip, let s = c.start, let e = c.end, e <= s { return false }
-        if let c = clip, let s = c.start, let d = info.duration, s >= d { return false }
-        return true
+    private var clipValidationMessage: String? {
+        guard trimming else { return nil }
+        if !startText.isEmpty, TimeText.seconds(startText) == nil { return "Enter a valid start time." }
+        if !endText.isEmpty, TimeText.seconds(endText) == nil { return "Enter a valid end time." }
+        if let c = clip, let s = c.start, let e = c.end, e <= s { return "End must be after start." }
+        if let c = clip, let s = c.start, let d = info.duration, s >= d { return "Start must be before the video ends." }
+        return nil
     }
+
+    private var clipIsValid: Bool { clipValidationMessage == nil }
 
     private var trimRow: some View {
         HStack(spacing: Look.Spacing.sm) {
-            Image(systemName: "scissors").foregroundStyle(.secondary)
             Text("From")
             TextField("0:00", text: $startText)
-                .textFieldStyle(.plain)
-                .padding(.horizontal, Look.Spacing.sm)
-                .frame(width: 80, height: 28)
-                .quietCard(cornerRadius: Look.Radius.chip)
+                .reelGlassField()
+                .frame(width: 80)
                 .monospacedDigit()
             Text("to")
             TextField(info.duration?.clockString ?? "end", text: $endText)
-                .textFieldStyle(.plain)
-                .padding(.horizontal, Look.Spacing.sm)
-                .frame(width: 80, height: 28)
-                .quietCard(cornerRadius: Look.Radius.chip)
+                .reelGlassField()
+                .frame(width: 80)
                 .monospacedDigit()
-            if !clipIsValid {
-                Label("Check the times", systemImage: "exclamationmark.triangle.fill")
-                    .foregroundStyle(.orange)
+            if let message = clipValidationMessage {
+                Label(message, systemImage: "exclamationmark.triangle.fill")
+                    .foregroundStyle(Look.Colors.adaptiveWarning)
                     .font(.callout)
             } else if let c = clip {
                 Text(clipLength(c))
                     .font(.callout.monospacedDigit())
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Look.Colors.adaptiveMutedInk)
             }
             Spacer()
         }
@@ -150,11 +143,11 @@ struct VideoCard: View {
                     if let duration = info.duration {
                         Text(duration.clockString)
                             .font(.caption.monospacedDigit().weight(.semibold))
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
+                            .padding(.horizontal, Look.Spacing.xsPlus)
+                            .padding(.vertical, Look.Spacing.px2)
                             .background(.black.opacity(0.65), in: .capsule)
                             .foregroundStyle(.white)
-                            .padding(6)
+                            .padding(Look.Spacing.xsPlus)
                     }
                 }
 
@@ -164,13 +157,14 @@ struct VideoCard: View {
                     .lineLimit(2)
                 if let uploader = info.uploader {
                     Text(uploader)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Look.Colors.adaptiveMutedInk)
                 }
                 Spacer(minLength: Look.Spacing.md)
                 HStack(spacing: Look.Spacing.sm) {
                     QualityPicker(quality: $quality)
                     Button { trimming.toggle() } label: { Label("Trim", systemImage: "scissors") }
-                    .buttonStyle(.quietChip(selected: trimming))
+                    .buttonStyle(.reelGlass(prominent: trimming))
+                    .accessibilityAddTraits(trimming ? .isSelected : [])
                     .help("Download only part of the video")
                     .disabled(info.isLive)
                     Spacer()
@@ -178,9 +172,9 @@ struct VideoCard: View {
                         onDownload(clip)
                     } label: {
                         Label(clip == nil ? "Download" : "Download Clip", systemImage: "arrow.down")
-                            .padding(.horizontal, 6)
+                            .padding(.horizontal, Look.Spacing.xsPlus)
                     }
-                    .buttonStyle(.glassProminent)
+                    .buttonStyle(.reelGlass(prominent: true))
                     .controlSize(.large)
                     .keyboardShortcut(.defaultAction)
                     .disabled(!clipIsValid)
@@ -194,41 +188,43 @@ struct VideoCard: View {
 
 /// Shown for photo posts (Instagram posts, TikTok photo slideshows).
 struct GalleryCard: View {
+    @Environment(\.colorScheme) private var scheme
     let link: String
     let onDownload: () -> Void
 
     var body: some View {
         HStack(spacing: Look.Spacing.lg) {
             RoundedRectangle(cornerRadius: Look.Radius.card, style: .continuous)
-                .fill(Look.Colors.cardFill)
+                .fill(Look.Colors.wash(dark: scheme == .dark))
                 .frame(width: 112, height: 63)
                 .overlay {
                     Image(systemName: "photo.on.rectangle.angled")
                         .font(.title)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Look.Colors.adaptiveMutedInk)
                 }
             VStack(alignment: .leading, spacing: Look.Spacing.hair) {
                 Text("\(Prefs.siteName(for: link)) Post")
                     .font(Look.Typography.titleSmall)
                 Text("Saves every photo and video in the post.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Look.Colors.adaptiveMutedInk)
             }
             Spacer()
             Button(action: onDownload) {
                 Label("Download", systemImage: "arrow.down")
-                    .padding(.horizontal, 6)
+                    .padding(.horizontal, Look.Spacing.xsPlus)
             }
-            .buttonStyle(.glassProminent)
+            .buttonStyle(.reelGlass(prominent: true))
             .controlSize(.large)
             .keyboardShortcut(.defaultAction)
         }
         .padding(Look.Spacing.xl)
-        .glassSheet()
+        .temperedSheet(in: RoundedRectangle(cornerRadius: Look.Radius.sheet, style: .continuous))
     }
 }
 
 /// Shown after looking up a playlist: pick which videos to download.
 struct PlaylistCard: View {
+    @Environment(\.colorScheme) private var scheme
     let info: MediaInfo
     @Binding var quality: Quality
     @Binding var selection: Set<String>
@@ -247,20 +243,20 @@ struct PlaylistCard: View {
                         .font(Look.Typography.titleSmall)
                         .lineLimit(1)
                     Text(countText)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Look.Colors.adaptiveMutedInk)
                     if let uploader = info.uploader {
-                        Text(uploader).foregroundStyle(.secondary).lineLimit(1)
+                        Text(uploader).foregroundStyle(Look.Colors.adaptiveMutedInk).lineLimit(1)
                     }
                 }
                 Spacer()
                 Button(allSelected ? "Deselect All" : "Select All") {
                     selection = allSelected ? [] : Set(info.entries.map(\.id))
                 }
-                .buttonStyle(.quietChip)
+                .buttonStyle(.reelGlass)
             }
 
             ScrollView {
-                LazyVStack(spacing: 2) {
+                LazyVStack(spacing: Look.Spacing.px2) {
                     ForEach(Array(info.entries.enumerated()), id: \.element.id) { index, entry in
                         Toggle(isOn: binding(for: entry.id)) {
                             HStack(spacing: Look.Spacing.sm) {
@@ -279,18 +275,18 @@ struct PlaylistCard: View {
                                 if let duration = entry.duration {
                                     Text(duration.clockString)
                                         .font(.callout.monospacedDigit())
-                                        .foregroundStyle(.secondary)
+                                        .foregroundStyle(Look.Colors.adaptiveMutedInk)
                                 }
                             }
                         }
                         .toggleStyle(.checkbox)
-                        .padding(.vertical, 5)
-                        .padding(.horizontal, 8)
+                        .padding(.vertical, Look.Spacing.px5)
+                        .padding(.horizontal, Look.Spacing.sm)
                     }
                 }
             }
             .frame(maxHeight: 200)
-            .quietCard()
+            .background(Look.Colors.wash(dark: scheme == .dark), in: RoundedRectangle(cornerRadius: Look.Radius.card))
 
             HStack(spacing: Look.Spacing.sm) {
                 QualityPicker(quality: $quality)
@@ -298,16 +294,16 @@ struct PlaylistCard: View {
                 Button(action: onDownload) {
                     Label(selection.count == 1 ? "Download 1 Video" : "Download \(selection.count) Videos",
                           systemImage: "arrow.down")
-                        .padding(.horizontal, 6)
+                        .padding(.horizontal, Look.Spacing.xsPlus)
                 }
-                .buttonStyle(.glassProminent)
+                .buttonStyle(.reelGlass(prominent: true))
                 .controlSize(.large)
                 .keyboardShortcut(.defaultAction)
                 .disabled(selection.isEmpty)
             }
         }
         .padding(Look.Spacing.xl)
-        .glassSheet()
+        .temperedSheet(in: RoundedRectangle(cornerRadius: Look.Radius.sheet, style: .continuous))
     }
 
     private var countText: String {

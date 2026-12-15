@@ -5,6 +5,7 @@ struct ContentView: View {
     @Environment(Engine.self) private var engine
     @Environment(DownloadQueue.self) private var queue
     @Environment(Library.self) private var library
+    @Environment(\.colorScheme) private var scheme
     @AppStorage("defaultQuality") private var defaultQuality = Quality.best.rawValue
     @AppStorage("suggestClipboard") private var suggestClipboard = true
     @Environment(\.openWindow) private var openWindow
@@ -50,12 +51,11 @@ struct ContentView: View {
         .background(WindowIdentifier())
         .toolbar {
             ToolbarItem(placement: .principal) {
-                Picker("View", selection: $section) {
-                    Text("Downloads").tag(Section.downloads)
-                    Text("Library").tag(Section.library)
-                    Text("Subscriptions").tag(Section.subscriptions)
-                }
-                .pickerStyle(.segmented)
+                ReelNavPill([
+                    .init(item: .downloads, title: "Downloads"),
+                    .init(item: .library, title: "Library"),
+                    .init(item: .subscriptions, title: "Subscriptions")
+                ], selection: $section, label: "View")
                 .fixedSize()
             }
             if section == .downloads {
@@ -90,6 +90,9 @@ struct ContentView: View {
                 }
             }
         }
+        .reelPickerHost()
+        .foregroundStyle(Look.Colors.adaptiveInk)
+        .tint(Look.Colors.accent)
         .overlay { setupOverlay }
         .overlay {
             if dropTargeted {
@@ -164,15 +167,8 @@ struct ContentView: View {
 
     private var linkBar: some View {
         VStack(alignment: .leading, spacing: Look.Spacing.sm) {
-            HStack(spacing: Look.Spacing.sm) {
-                Image(systemName: "link")
-                    .font(.title3)
-                    .foregroundStyle(.secondary)
-                TextField("Paste a video or playlist link", text: $link)
-                    .textFieldStyle(.plain)
-                    .font(.title3)
-                    .focused($linkFocused)
-                    .onSubmit(lookUp)
+            ReelLinkField(placeholder: "Paste a video or playlist link", symbol: "link",
+                          text: $link, focus: $linkFocused, onSubmit: lookUp) {
                 if case .loading = lookup {
                     ProgressView().controlSize(.small)
                 } else if !link.isEmpty {
@@ -186,9 +182,6 @@ struct ContentView: View {
                     .help("Clear")
                 }
             }
-            .padding(.horizontal, Look.Spacing.xl)
-            .padding(.vertical, Look.Spacing.md + Look.Spacing.hair)
-            .glassPill()
 
             if clipboardHasLink, link.isEmpty, case .idle = lookup {
                 HStack(spacing: Look.Spacing.sm) {
@@ -201,7 +194,7 @@ struct ContentView: View {
                     } label: {
                         Label("Use Copied Link", systemImage: "doc.on.clipboard")
                     }
-                    .buttonStyle(.glass)
+                    .buttonStyle(.reelGlass)
                     Button {
                         dismissedClipboardChange = Clipboard.changeCount
                         clipboardHasLink = false
@@ -209,7 +202,7 @@ struct ContentView: View {
                         Image(systemName: "xmark")
                     }
                     .buttonStyle(.plain)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Look.Colors.adaptiveMutedInk)
                     .help("Dismiss")
                 }
                 .transition(.move(edge: .top).combined(with: .opacity))
@@ -223,17 +216,17 @@ struct ContentView: View {
         case .idle:
             EmptyView()
         case .loading:
-            HStack(spacing: 10) {
+            HStack(spacing: Look.Spacing.smPlus) {
                 ProgressView().controlSize(.small)
-                Text("Looking up the link…").foregroundStyle(.secondary)
+                Text("Looking up the link…").foregroundStyle(Look.Colors.adaptiveMutedInk)
             }
-            .padding(.leading, 6)
+            .padding(.leading, Look.Spacing.xsPlus)
             .transition(.opacity)
         case .failed(let message):
             Label(message, systemImage: "exclamationmark.triangle.fill")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Look.Colors.adaptiveMutedInk)
                 .symbolRenderingMode(.multicolor)
-                .padding(.leading, 6)
+                .padding(.leading, Look.Spacing.xsPlus)
                 .transition(.opacity)
         case .gallery(let galleryLink):
             GalleryCard(link: galleryLink) {
@@ -289,7 +282,7 @@ struct ContentView: View {
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
             .padding(.vertical, Look.Spacing.sm)
-            .glassSheet()
+            .temperedSheet(in: RoundedRectangle(cornerRadius: Look.Radius.sheet, style: .continuous))
             .animation(.default, value: queue.jobs.map(\.id))
         }
     }
