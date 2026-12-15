@@ -7,6 +7,15 @@
     <language>en</language>
     <!-- release.sh adds new versions below this line -->
     <item>
+      <title>Reel 1.4.2</title>
+      <pubDate>Wed, 16 Dec 2026 01:20:18 +0800</pubDate>
+      <sparkle:version>50</sparkle:version>
+      <sparkle:shortVersionString>1.4.2</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<h3>Changed</h3><ul><li>Reel has a new look across the window, Settings, Library, Subscriptions, download rows, What&#x27;s New and the menu bar panel: a flat cream (light) or charcoal (dark) canvas with frosted glass sheets and quiet tiles on top.</li></ul>]]></description>
+      <enclosure url="https://github.com/shivvaaxx/Reel/releases/download/v1.4.2/Reel-1.4.2.dmg" sparkle:edSignature="M9+lSzqqHhYwHw8o9Pw3Fhu03gqmYGuyBmWcH353KdQCptKjSfD8+vpLCo+W4POBTkWItk0brIwd11UIZ3dqAQ==" length="4477191" type="application/octet-stream"/>
+    </item>
+    <item>
       <title>Reel 1.4.1</title>
       <pubDate>Sun, 22 Nov 2026 19:57:00 +0800</pubDate>
       <sparkle:version>47</sparkle:version>
