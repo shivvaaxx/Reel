@@ -4,6 +4,8 @@ All notable changes to Reel. Versions follow [semantic versioning](https://semve
 
 ## [Unreleased]
 
+## [1.4.3] - 2026-12-16
+
 ### Fixed
 - Safari's Full Disk Access note now shows only when access is denied.
 

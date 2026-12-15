@@ -7,6 +7,15 @@
     <language>en</language>
     <!-- release.sh adds new versions below this line -->
     <item>
+      <title>Reel 1.4.3</title>
+      <pubDate>Wed, 16 Dec 2026 01:39:03 +0800</pubDate>
+      <sparkle:version>54</sparkle:version>
+      <sparkle:shortVersionString>1.4.3</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<h3>Fixed</h3><ul><li>Safari&#x27;s Full Disk Access note now shows only when access is denied.</li></ul>]]></description>
+      <enclosure url="https://github.com/shivvaaxx/Reel/releases/download/v1.4.3/Reel-1.4.3.dmg" sparkle:edSignature="cW5RnJ19RvtKgHQ3myTjpcYXIeQWyiY1YVZA+fVF8HE2aaV8mcxVU2iS2I8cKCiuVJNi/pFz/YWcmMz5WgMZAQ==" length="4481147" type="application/octet-stream"/>
+    </item>
+    <item>
       <title>Reel 1.4.2</title>
       <pubDate>Wed, 16 Dec 2026 01:20:18 +0800</pubDate>
       <sparkle:version>50</sparkle:version>
