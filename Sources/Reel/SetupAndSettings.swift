@@ -435,6 +435,19 @@ private func minutes(_ value: Binding<Int>) -> Binding<Date> {
 private struct AccountSettings: View {
     @AppStorage("cookieBrowser") private var cookieBrowser = "none"
     @State private var signInSites = Prefs.signInSites
+    @State private var safariBlocked = false
+
+    /// True when macOS denies Reel read access to Safari's cookie file (no Full Disk Access).
+    private static func safariCookiesDenied() -> Bool {
+        let home = NSHomeDirectory()
+        for path in ["/Library/Containers/com.apple.Safari/Data/Library/Cookies/Cookies.binarycookies",
+                     "/Library/Cookies/Cookies.binarycookies"] {
+            let fd = open(home + path, O_RDONLY)
+            if fd >= 0 { close(fd); return false }
+            if errno != ENOENT { return true }
+        }
+        return false
+    }
 
     private let browsers: [(id: String, name: String)] = [
         ("none", "Don't Use a Sign-In"),
@@ -475,7 +488,7 @@ private struct AccountSettings: View {
                 }
             }
 
-            if cookieBrowser == "safari" {
+            if cookieBrowser == "safari" && safariBlocked {
                 SettingsGroup {
                     LabeledContent {
                         Button("Open Settings…") {
@@ -486,12 +499,17 @@ private struct AccountSettings: View {
                         Text("macOS keeps Safari's sign-ins private. Add Reel under Privacy & Security › Full Disk Access.")
                     }
                 }
-            } else if cookieBrowser != "none" {
+            } else if cookieBrowser != "none" && cookieBrowser != "safari" {
                 SettingsGroup {
                     Text("The first time, macOS may ask whether Reel can use your browser's saved data. Choose Always Allow.")
                         .foregroundStyle(Look.Colors.adaptiveMutedInk)
                 }
             }
+        }
+        .onAppear { safariBlocked = Self.safariCookiesDenied() }
+        .onChange(of: cookieBrowser) { safariBlocked = Self.safariCookiesDenied() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            safariBlocked = Self.safariCookiesDenied()
         }
     }
 }
