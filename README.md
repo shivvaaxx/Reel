@@ -11,8 +11,10 @@
   <b>A clean, native Mac app for downloading videos and photos — from YouTube, Instagram, TikTok and over a thousand other sites.</b>
 </p>
 
+<h2 align="center"><a href="https://github.com/shivvaaxx/Reel/releases/latest">Download Reel for Mac</a></h2>
+
 <p align="center">
-  <a href="../../releases/latest"><b>Download the latest version</b></a> · macOS 26 · Apple silicon · Free and open source
+  Requires Apple silicon and macOS 26 Tahoe or later. Free and open source.
 </p>
 
 <p align="center">
